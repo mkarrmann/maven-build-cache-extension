@@ -779,10 +779,16 @@ public class CacheControllerImpl implements CacheController {
         if (!stored.isPresent()) {
             return;
         }
-        Path originalDir = project.getModel().getPomFile().toPath().getParent();
-        Path target = originalDir.resolve(stored.get().getKey());
-        if (!Files.isDirectory(target.getParent())) {
-            target = originalDir.resolve(stored.get().getKey().getFileName());
+        Path originalPom = project.getModel().getPomFile().toPath().normalize();
+        Path originalDir = originalPom.getParent();
+        Path target = originalDir.resolve(stored.get().getKey()).normalize();
+        // Never overwrite the project's own POM, and never create a directory to put it in (target/ may be a
+        // link a skipped mojo would have made): use a private temporary directory instead.
+        if (target.equals(originalPom) || !Files.isDirectory(target.getParent())) {
+            Path dir = Files.createTempDirectory("maven-build-cache-project-file");
+            target = dir.resolve(stored.get().getKey().getFileName());
+            dir.toFile().deleteOnExit();
+            target.toFile().deleteOnExit();
         }
         Files.copy(stored.get().getValue(), target, StandardCopyOption.REPLACE_EXISTING);
         project.setFile(target.toFile());
