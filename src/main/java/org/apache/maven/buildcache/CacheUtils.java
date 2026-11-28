@@ -70,6 +70,37 @@ import static org.apache.maven.artifact.Artifact.SNAPSHOT_VERSION;
  * Cache Utils
  */
 public class CacheUtils {
+
+    /** Files at least this large are copied with {@code cp --reflink=auto} where available. */
+    private static final long REFLINK_MIN_BYTES = 64L << 20;
+
+    /**
+     * Copies a file, replacing the target. Large files are copied with {@code cp --reflink=auto} on Linux, which on
+     * copy-on-write filesystems (btrfs, XFS) shares the data instead of duplicating it -- multi-GB artifacts are
+     * otherwise stored twice on every save and restore -- and falls back to a normal copy elsewhere. If {@code cp}
+     * is unavailable or fails, {@link Files#copy} is used.
+     */
+    public static void copyFile(Path source, Path target) throws IOException {
+        if (Files.size(source) >= REFLINK_MIN_BYTES && System.getProperty("os.name", "").startsWith("Linux")) {
+            try {
+                Process cp = new ProcessBuilder(
+                                "cp", "--reflink=auto", "-f", source.toString(), target.toString())
+                        .redirectErrorStream(true)
+                        .redirectOutput(new File("/dev/null"))
+                        .start();
+                if (cp.waitFor() == 0) {
+                    return;
+                }
+            } catch (IOException e) {
+                // fall through to Files.copy
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("Interrupted while copying " + source, e);
+            }
+        }
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
     private static final Logger LOGGER = LoggerFactory.getLogger(CacheUtils.class);
 
     public static boolean isPom(MavenProject project) {

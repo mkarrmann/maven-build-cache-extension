@@ -405,7 +405,7 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
         // safe artifacts to cache
         File artifactFile = artifact.getFile();
         Path cachePath = localBuildPath(cacheResult.getContext(), CacheUtils.normalizedName(artifact), true);
-        Files.copy(artifactFile.toPath(), cachePath, StandardCopyOption.REPLACE_EXISTING);
+        CacheUtils.copyFile(artifactFile.toPath(), cachePath);
         if (cacheConfig.isSaveToRemote() && !cacheResult.isFinal()) {
             remoteRepository.saveArtifactFile(cacheResult, artifact);
         }
@@ -416,7 +416,7 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
         Path target =
                 localBuildPath(cacheResult.getContext(), PROJECT_FILE_DIR, true).resolve(relativePath);
         Files.createDirectories(target.getParent());
-        Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+        CacheUtils.copyFile(file, target);
     }
 
     @Nonnull

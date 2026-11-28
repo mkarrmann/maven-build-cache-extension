@@ -387,7 +387,7 @@ public class CacheControllerImpl implements CacheController {
     private void restoreRegularFileArtifact(File cachedFile, Artifact artifact, Path restorationPath)
             throws IOException {
         Files.createDirectories(restorationPath.getParent());
-        Files.copy(cachedFile.toPath(), restorationPath, StandardCopyOption.REPLACE_EXISTING);
+        CacheUtils.copyFile(cachedFile.toPath(), restorationPath);
         LOGGER.debug("Restored file on disk ({} to {})", artifact.getFileName(), restorationPath);
     }
 
