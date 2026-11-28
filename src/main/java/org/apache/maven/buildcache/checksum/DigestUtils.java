@@ -52,8 +52,12 @@ public class DigestUtils {
     }
 
     public static DigestItem file(HashChecksum checksum, Path basedir, Path file) throws IOException {
-        byte[] content = Files.readAllBytes(file);
         String normalized = normalize(basedir, file);
+        if (Files.size(file) > org.apache.maven.buildcache.hash.Hash.MAX_WHOLE_FILE_BYTES) {
+            checksum.update(normalized.getBytes(UTF_8));
+            return item("file", normalized, checksum.update(file));
+        }
+        byte[] content = Files.readAllBytes(file);
         checksum.update(normalized.getBytes(UTF_8));
         DigestItem item = item("file", normalized, checksum.update(content));
         try {

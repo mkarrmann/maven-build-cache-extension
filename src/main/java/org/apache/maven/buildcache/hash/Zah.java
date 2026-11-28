@@ -78,8 +78,36 @@ public class Zah implements Hash.Factory {
 
         @Override
         public byte[] hash(Path path) throws IOException {
+            if (Files.size(path) > Hash.MAX_WHOLE_FILE_BYTES) {
+                return hashLarge(path);
+            }
             return hash(Files.readAllBytes(path));
         }
+    }
+
+    /**
+     * Hash of a file too large for one byte array or one mapping (over 2 GiB): the hash of its
+     * consecutive 64 MiB chunk hashes. Files that fit are hashed whole, unchanged, so their
+     * checksums match an unpatched extension's.
+     */
+    private byte[] hashLarge(Path path) throws IOException {
+        long size = Files.size(path);
+        ByteBuffer chunkHashes =
+                ByteBuffer.allocate((int) ((size + Hash.CHUNK_BYTES - 1) / Hash.CHUNK_BYTES) * Long.BYTES);
+        byte[] chunk = new byte[(int) Hash.CHUNK_BYTES];
+        try (java.io.InputStream in = Files.newInputStream(path)) {
+            while (true) {
+                int filled = 0;
+                for (int n; filled < chunk.length && (n = in.read(chunk, filled, chunk.length - filled)) > 0; ) {
+                    filled += n;
+                }
+                if (filled == 0) {
+                    break;
+                }
+                chunkHashes.putLong(hash.hashBytes(chunk, 0, filled));
+            }
+        }
+        return HexUtils.toByteArray(hash.hashBytes(chunkHashes.array(), 0, chunkHashes.position()));
     }
 
     class AlgorithmWithMM implements Hash.Algorithm {
@@ -91,6 +119,9 @@ public class Zah implements Hash.Factory {
 
         @Override
         public byte[] hash(Path path) throws IOException {
+            if (Files.size(path) > Hash.MAX_WHOLE_FILE_BYTES) {
+                return hashLarge(path);
+            }
             try (FileChannel channel = FileChannel.open(path, READ);
                     CloseableBuffer buffer = CloseableBuffer.mappedBuffer(channel, READ_ONLY)) {
                 return HexUtils.toByteArray(hash.hashBytes(buffer.getBuffer()));

@@ -80,7 +80,14 @@ public class SHA implements Hash.Factory {
 
         @Override
         public byte[] hash(Path path) throws IOException {
-            return hash(Files.readAllBytes(path));
+            digest.reset();
+            try (java.io.InputStream in = Files.newInputStream(path)) {
+                byte[] buffer = new byte[1 << 16];
+                for (int n; (n = in.read(buffer)) > 0; ) {
+                    digest.update(buffer, 0, n);
+                }
+            }
+            return digest.digest();
         }
     }
 
@@ -98,11 +105,17 @@ public class SHA implements Hash.Factory {
 
         @Override
         public byte[] hash(Path path) throws IOException {
-            try (FileChannel channel = FileChannel.open(path, READ);
-                    CloseableBuffer buffer = CloseableBuffer.mappedBuffer(channel, READ_ONLY)) {
-                digest.update(buffer.getBuffer());
-                return digest.digest();
+            digest.reset();
+            try (FileChannel channel = FileChannel.open(path, READ)) {
+                long size = channel.size();
+                for (long offset = 0; offset < size; offset += Hash.CHUNK_BYTES) {
+                    long length = Math.min(Hash.CHUNK_BYTES, size - offset);
+                    try (CloseableBuffer chunk = CloseableBuffer.mappedBuffer(channel, READ_ONLY, offset, length)) {
+                        digest.update(chunk.getBuffer());
+                    }
+                }
             }
+            return digest.digest();
         }
     }
 

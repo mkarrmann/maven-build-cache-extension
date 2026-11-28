@@ -51,6 +51,11 @@ public class CloseableBuffer implements AutoCloseable {
         return new CloseableBuffer(channel.map(mode, 0, channel.size()));
     }
 
+    public static CloseableBuffer mappedBuffer(FileChannel channel, MapMode mode, long offset, long length)
+            throws IOException {
+        return new CloseableBuffer(channel.map(mode, offset, length));
+    }
+
     private ByteBuffer buffer;
 
     /**

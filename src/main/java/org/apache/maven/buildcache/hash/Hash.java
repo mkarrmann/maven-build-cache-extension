@@ -26,6 +26,12 @@ import java.nio.file.Path;
  */
 public class Hash {
 
+    /** Largest file hashed as a single array or mapping; larger ones are hashed in chunks. */
+    public static final long MAX_WHOLE_FILE_BYTES = Integer.MAX_VALUE - 8;
+
+    /** Chunk size for files over {@link #MAX_WHOLE_FILE_BYTES}. */
+    public static final long CHUNK_BYTES = 64L << 20;
+
     /**
      * Algorithm
      */
