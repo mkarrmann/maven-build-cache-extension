@@ -411,6 +411,34 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
         }
     }
 
+    @Override
+    public void saveProjectFile(CacheResult cacheResult, Path relativePath, Path file) throws IOException {
+        Path target =
+                localBuildPath(cacheResult.getContext(), PROJECT_FILE_DIR, true).resolve(relativePath);
+        Files.createDirectories(target.getParent());
+        Files.copy(file, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    @Nonnull
+    @Override
+    public Optional<Map.Entry<Path, Path>> findProjectFile(CacheContext context, CacheSource source)
+            throws IOException {
+        if (source != CacheSource.LOCAL) {
+            return Optional.empty();
+        }
+        Path dir = localBuildPath(context, PROJECT_FILE_DIR, false);
+        if (!Files.isDirectory(dir)) {
+            return Optional.empty();
+        }
+        try (java.util.stream.Stream<Path> files = Files.walk(dir)) {
+            return files.filter(Files::isRegularFile)
+                    .findFirst()
+                    .map(f -> new java.util.AbstractMap.SimpleImmutableEntry<>(dir.relativize(f), f));
+        }
+    }
+
+    private static final String PROJECT_FILE_DIR = "project-file";
+
     private Path buildCacheDir(CacheContext context) throws IOException {
         final MavenProject project = context.getProject();
         final Path artifactCacheDir =

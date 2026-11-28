@@ -487,6 +487,7 @@ public class CacheControllerImpl implements CacheController {
                 }
             }
             restoredAttachedArtifacts.forEach(project::addAttachedArtifact);
+            restoreReplacedProjectFile(cacheResult, project);
             restorationReport.setSuccess(true);
         } catch (Exception e) {
             LOGGER.debug("Cannot restore cache, continuing with normal build.", e);
@@ -723,6 +724,8 @@ public class CacheControllerImpl implements CacheController {
                 }
             }
 
+            saveReplacedProjectFile(cacheResult, project);
+
             localCache.saveBuildInfo(cacheResult, build);
 
             if (cacheConfig.isBaselineDiffEnabled()) {
@@ -744,6 +747,47 @@ public class CacheControllerImpl implements CacheController {
             state.restoredOutputClassifiers.clear();
             // stagingDirectory is NOT cleared here - it's cleared in restoreStagedArtifacts()
         }
+    }
+
+    /**
+     * A plugin can replace the project's POM during the build: the shade plugin's {@code createDependencyReducedPom}
+     * points the project at {@code dependency-reduced-pom.xml}, which is what install and deploy then publish. That
+     * file is neither the artifact nor an attached artifact, so it is saved separately, under its path relative to the
+     * original POM.
+     */
+    private void saveReplacedProjectFile(CacheResult cacheResult, MavenProject project) throws IOException {
+        File current = project.getFile();
+        File original = project.getModel().getPomFile();
+        if (current == null || original == null || current.equals(original) || !current.isFile()) {
+            return;
+        }
+        Path relative = original.toPath().getParent().relativize(current.toPath());
+        if (relative.startsWith("..")) {
+            relative = current.toPath().getFileName();
+        }
+        localCache.saveProjectFile(cacheResult, relative, current.toPath());
+        LOGGER.debug("Saved replaced project file {} for {}", relative, project.getArtifactId());
+    }
+
+    /**
+     * Puts back a POM a plugin substituted in the cached build (see {@link #saveReplacedProjectFile}), at the same
+     * place relative to the original POM, so install and deploy publish it as an uncached build would.
+     */
+    private void restoreReplacedProjectFile(CacheResult cacheResult, MavenProject project) throws IOException {
+        Optional<Map.Entry<Path, Path>> stored =
+                localCache.findProjectFile(cacheResult.getContext(), cacheResult.getSource());
+        if (!stored.isPresent()) {
+            return;
+        }
+        Path originalDir = project.getModel().getPomFile().toPath().getParent();
+        Path target = originalDir.resolve(stored.get().getKey());
+        if (!Files.isDirectory(target.getParent())) {
+            target = originalDir.resolve(stored.get().getKey().getFileName());
+        }
+        Files.copy(stored.get().getValue(), target, StandardCopyOption.REPLACE_EXISTING);
+        project.setFile(target.toFile());
+        LOGGER.info(
+                "Restored replaced project file {} for {}", originalDir.relativize(target), project.getArtifactId());
     }
 
     /**

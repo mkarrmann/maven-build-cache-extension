@@ -22,6 +22,7 @@ import javax.annotation.Nonnull;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.Optional;
 
 import org.apache.maven.buildcache.xml.Build;
@@ -40,6 +41,18 @@ public interface LocalCacheRepository extends CacheRepository {
     Path getArtifactFile(CacheContext context, CacheSource source, Artifact artifact) throws IOException;
 
     void clearCache(CacheContext context);
+
+    /**
+     * Stores the file a plugin made the project's POM (e.g. the shade plugin's dependency-reduced POM), under its
+     * path relative to the original POM's directory.
+     */
+    void saveProjectFile(CacheResult cacheResult, Path relativePath, Path file) throws IOException;
+
+    /**
+     * The stored project file of a local build and its relative path, if one was saved.
+     */
+    @Nonnull
+    Optional<Map.Entry<Path, Path>> findProjectFile(CacheContext context, CacheSource source) throws IOException;
 
     @Nonnull
     Optional<Build> findBestMatchingBuild(MavenSession session, Dependency dependency) throws IOException;
