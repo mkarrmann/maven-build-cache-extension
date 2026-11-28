@@ -793,7 +793,7 @@ public class CacheControllerImpl implements CacheController {
         Files.copy(stored.get().getValue(), target, StandardCopyOption.REPLACE_EXISTING);
         project.setFile(target.toFile());
         LOGGER.info(
-                "Restored replaced project file {} for {}", originalDir.relativize(target), project.getArtifactId());
+                "Restored replaced project file {} for {}", target, project.getArtifactId());
     }
 
     /**
