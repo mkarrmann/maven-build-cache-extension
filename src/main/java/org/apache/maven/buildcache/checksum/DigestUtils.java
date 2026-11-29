@@ -137,7 +137,19 @@ public class DigestUtils {
         return FilenameUtils.separatorsToUnix(relativize(basedirPath, file).toString());
     }
 
+    /**
+     * A file that shares no directory with the project but the root, such as a JDK under {@code /usr}, keeps its
+     * absolute path: relative to the project, its path would depend on how deep the checkout is, and so would the
+     * cache key.
+     */
     private static Path relativize(Path basedirPath, Path file) {
+        if (file.isAbsolute()
+                && basedirPath.isAbsolute()
+                && (file.getNameCount() == 0
+                        || basedirPath.getNameCount() == 0
+                        || !file.getName(0).equals(basedirPath.getName(0)))) {
+            return file;
+        }
         try {
             return basedirPath.relativize(file);
         } catch (Exception ignore) {
