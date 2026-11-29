@@ -72,7 +72,9 @@ import static org.apache.maven.artifact.Artifact.SNAPSHOT_VERSION;
 public class CacheUtils {
 
     /** Files at least this large are copied with {@code cp --reflink=auto} where available. */
-    private static final long REFLINK_MIN_BYTES = 64L << 20;
+    static final long REFLINK_MIN_BYTES = 64L << 20;
+
+    static final boolean IS_LINUX = System.getProperty("os.name", "").startsWith("Linux");
 
     /**
      * Copies a file, replacing the target. Large files are copied with {@code cp --reflink=auto} on Linux, which on
@@ -81,24 +83,29 @@ public class CacheUtils {
      * is unavailable or fails, {@link Files#copy} is used.
      */
     public static void copyFile(Path source, Path target) throws IOException {
-        if (Files.size(source) >= REFLINK_MIN_BYTES && System.getProperty("os.name", "").startsWith("Linux")) {
-            try {
-                Process cp = new ProcessBuilder(
-                                "cp", "--reflink=auto", "-f", source.toString(), target.toString())
-                        .redirectErrorStream(true)
-                        .redirectOutput(new File("/dev/null"))
-                        .start();
-                if (cp.waitFor() == 0) {
-                    return;
-                }
-            } catch (IOException e) {
-                // fall through to Files.copy
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IOException("Interrupted while copying " + source, e);
-            }
+        if (Files.size(source) >= REFLINK_MIN_BYTES && IS_LINUX && reflink("cp", source, target)) {
+            return;
         }
         Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /**
+     * Runs {@code <cp> --reflink=auto -f source target} and reports whether it succeeded. Returns {@code false} if
+     * the command cannot be started or exits non-zero; the target may then be partially written.
+     */
+    static boolean reflink(String cp, Path source, Path target) throws IOException {
+        try {
+            Process process = new ProcessBuilder(cp, "--reflink=auto", "-f", source.toString(), target.toString())
+                    .redirectErrorStream(true)
+                    .redirectOutput(new File("/dev/null"))
+                    .start();
+            return process.waitFor() == 0;
+        } catch (IOException e) {
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("Interrupted while copying " + source, e);
+        }
     }
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CacheUtils.class);
