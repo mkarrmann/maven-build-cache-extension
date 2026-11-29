@@ -93,13 +93,59 @@ under the License.
                     <name>transport</name>
                     <type>String</type>
                     <defaultValue>resolver</defaultValue>
-                    <description>The transport to use, currently, only 'resolver' is supported.</description>
+                    <description>The transport to use: 'resolver' (Maven Resolver, e.g. HTTP or WebDAV) or 'command'
+                        (external commands, see {@code command}).</description>
                 </field>
                 <field xml.attribute="true">
                     <name>id</name>
                     <type>String</type>
                     <defaultValue>cache</defaultValue>
                     <description>The repository id used to find authentication / mirror information in maven settings, default to 'cache'.</description>
+                </field>
+                <field xml.attribute="true">
+                    <name>localFirst</name>
+                    <type>boolean</type>
+                    <defaultValue>false</defaultValue>
+                    <description>Look a build up in the local cache before the remote one. A build downloaded from the
+                        remote cache earlier is then reused without asking the remote cache again. By default the
+                        remote cache is asked first.</description>
+                </field>
+                <field>
+                    <name>command</name>
+                    <association>
+                        <type>RemoteCommand</type>
+                    </association>
+                    <description>The commands the 'command' transport runs.</description>
+                </field>
+            </fields>
+        </class>
+
+        <class>
+            <name>RemoteCommand</name>
+            <description>External commands that read the remote cache, used by the 'command' transport. Each command
+                is split into arguments on whitespace (single or double quotes group words) and run without a shell.
+                In each argument, {url} is replaced by the remote cache url, {path} by the path of a build relative to
+                it (cache implementation version/groupId/artifactId/checksum) and {target} by a local
+                directory. The transport never writes to the remote cache.</description>
+            <fields>
+                <field>
+                    <name>get</name>
+                    <type>String</type>
+                    <description>Copies every file of the build at {path} into the existing, empty directory {target},
+                        keeping their relative paths. Must exit with 0 on success.</description>
+                </field>
+                <field>
+                    <name>exists</name>
+                    <type>String</type>
+                    <description>Optional. Exits with 0 if the build at {path} exists and 1 if it does not. When get
+                        fails, it tells a missing build from a failure; without it, a failed get counts as missing.
+                    </description>
+                </field>
+                <field>
+                    <name>timeoutSeconds</name>
+                    <type>int</type>
+                    <defaultValue>600</defaultValue>
+                    <description>How long a command may run before it is killed and counts as failed.</description>
                 </field>
             </fields>
         </class>

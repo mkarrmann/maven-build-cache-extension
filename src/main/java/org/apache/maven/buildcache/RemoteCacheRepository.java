@@ -43,6 +43,15 @@ public interface RemoteCacheRepository extends CacheRepository {
      */
     boolean getArtifactContent(CacheContext context, Artifact artifact, Path target) throws IOException;
 
+    /**
+     * Downloads the project file a plugin substituted in the build (see
+     * {@link LocalCacheRepository#saveProjectFile}) into {@code dir}, under its path relative to the original POM.
+     * Returns <code>false</code> if the build has none or the transport cannot fetch it.
+     */
+    default boolean getProjectFile(CacheContext context, Path dir) throws IOException {
+        return false;
+    }
+
     @Nonnull
     String getResourceUrl(CacheContext context, String filename);
 

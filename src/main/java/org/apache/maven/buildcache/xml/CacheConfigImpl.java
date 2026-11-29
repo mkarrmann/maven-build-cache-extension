@@ -62,6 +62,7 @@ import org.apache.maven.buildcache.xml.config.PluginSet;
 import org.apache.maven.buildcache.xml.config.ProjectVersioning;
 import org.apache.maven.buildcache.xml.config.PropertyName;
 import org.apache.maven.buildcache.xml.config.Remote;
+import org.apache.maven.buildcache.xml.config.RemoteCommand;
 import org.apache.maven.buildcache.xml.config.TrackedProperty;
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Plugin;
@@ -90,6 +91,11 @@ public class CacheConfigImpl implements org.apache.maven.buildcache.xml.CacheCon
     public static final String REMOTE_URL_PROPERTY_NAME = "maven.build.cache.remote.url";
     public static final String REMOTE_SERVER_ID_PROPERTY_NAME = "maven.build.cache.remote.server.id";
     public static final String SAVE_TO_REMOTE_PROPERTY_NAME = "maven.build.cache.remote.save.enabled";
+    public static final String REMOTE_TRANSPORT_PROPERTY_NAME = "maven.build.cache.remote.transport";
+    public static final String REMOTE_LOCAL_FIRST_PROPERTY_NAME = "maven.build.cache.remote.localFirst";
+    public static final String REMOTE_GET_COMMAND_PROPERTY_NAME = "maven.build.cache.remote.command.get";
+    public static final String REMOTE_EXISTS_COMMAND_PROPERTY_NAME = "maven.build.cache.remote.command.exists";
+    public static final String REMOTE_COMMAND_TIMEOUT_PROPERTY_NAME = "maven.build.cache.remote.command.timeoutSeconds";
     public static final String SAVE_NON_OVERRIDEABLE_NAME = "maven.build.cache.remote.save.final";
     public static final String FAIL_FAST_PROPERTY_NAME = "maven.build.cache.failFast";
     public static final String BASELINE_BUILD_URL_PROPERTY_NAME = "maven.build.cache.baselineUrl";
@@ -575,7 +581,33 @@ public class CacheConfigImpl implements org.apache.maven.buildcache.xml.CacheCon
     @Override
     public String getTransport() {
         checkInitializedState();
-        return getRemote().getTransport();
+        return getProperty(REMOTE_TRANSPORT_PROPERTY_NAME, getRemote().getTransport());
+    }
+
+    @Override
+    public boolean isLocalFirst() {
+        checkInitializedState();
+        return getProperty(REMOTE_LOCAL_FIRST_PROPERTY_NAME, getRemote().isLocalFirst());
+    }
+
+    @Override
+    public String getRemoteGetCommand() {
+        checkInitializedState();
+        return getProperty(REMOTE_GET_COMMAND_PROPERTY_NAME, getRemoteCommand().getGet());
+    }
+
+    @Override
+    public String getRemoteExistsCommand() {
+        checkInitializedState();
+        return getProperty(
+                REMOTE_EXISTS_COMMAND_PROPERTY_NAME, getRemoteCommand().getExists());
+    }
+
+    @Override
+    public int getRemoteCommandTimeoutSeconds() {
+        checkInitializedState();
+        return getProperty(
+                REMOTE_COMMAND_TIMEOUT_PROPERTY_NAME, getRemoteCommand().getTimeoutSeconds());
     }
 
     @Override
@@ -658,6 +690,11 @@ public class CacheConfigImpl implements org.apache.maven.buildcache.xml.CacheCon
 
     private Remote getRemote() {
         return getConfiguration().getRemote();
+    }
+
+    private RemoteCommand getRemoteCommand() {
+        RemoteCommand command = getRemote().getCommand();
+        return command != null ? command : new RemoteCommand();
     }
 
     private Local getLocal() {

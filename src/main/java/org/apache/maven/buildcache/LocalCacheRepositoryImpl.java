@@ -30,7 +30,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
-import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
@@ -126,8 +125,9 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
 
         boolean localCopyExists = Files.exists(buildInfoPath);
 
-        // When remote is not enabled, just use the local downloaded copy if available
-        if (!cacheConfig.isRemoteCacheEnabled()) {
+        // When remote is not enabled, or the local cache comes first and has a downloaded copy, just use the local
+        // downloaded copy if available
+        if (!cacheConfig.isRemoteCacheEnabled() || (localCopyExists && cacheConfig.isLocalFirst())) {
             if (localCopyExists) {
                 LOGGER.info(
                         "Downloaded build found by checksum {}",
@@ -423,10 +423,17 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
     @Override
     public Optional<Map.Entry<Path, Path>> findProjectFile(CacheContext context, CacheSource source)
             throws IOException {
-        if (source != CacheSource.LOCAL) {
+        Path dir;
+        if (source == CacheSource.LOCAL) {
+            dir = localBuildPath(context, PROJECT_FILE_DIR, false);
+        } else if (source == CacheSource.REMOTE) {
+            dir = remoteBuildPath(context, PROJECT_FILE_DIR);
+            if (!Files.isDirectory(dir) && cacheConfig.isRemoteCacheEnabled()) {
+                remoteRepository.getProjectFile(context, dir);
+            }
+        } else {
             return Optional.empty();
         }
-        Path dir = localBuildPath(context, PROJECT_FILE_DIR, false);
         if (!Files.isDirectory(dir)) {
             return Optional.empty();
         }

@@ -90,6 +90,23 @@ public interface CacheConfig {
 
     String getTransport();
 
+    /**
+     * Whether a build is looked up in the local cache before the remote one.
+     */
+    boolean isLocalFirst();
+
+    /**
+     * The command the 'command' transport runs to fetch a build, or null.
+     */
+    String getRemoteGetCommand();
+
+    /**
+     * The command the 'command' transport runs to tell whether a build exists, or null.
+     */
+    String getRemoteExistsCommand();
+
+    int getRemoteCommandTimeoutSeconds();
+
     boolean isEnabled();
 
     boolean isRemoteCacheEnabled();

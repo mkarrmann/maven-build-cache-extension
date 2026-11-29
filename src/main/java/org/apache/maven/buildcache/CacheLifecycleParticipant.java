@@ -21,30 +21,47 @@ package org.apache.maven.buildcache;
 import javax.inject.Inject;
 import javax.inject.Named;
 
+import java.io.Closeable;
+import java.io.IOException;
+
 import org.apache.maven.AbstractMavenLifecycleParticipant;
 import org.apache.maven.MavenExecutionException;
 import org.apache.maven.SessionScoped;
 import org.apache.maven.buildcache.xml.CacheConfig;
 import org.apache.maven.execution.MavenSession;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 @SessionScoped
 @Named
 @SuppressWarnings("unused")
 public class CacheLifecycleParticipant extends AbstractMavenLifecycleParticipant {
 
+    private static final Logger LOGGER = LoggerFactory.getLogger(CacheLifecycleParticipant.class);
+
     private final CacheConfig cacheConfig;
     private final CacheController cacheController;
+    private final RemoteCacheRepository remoteCache;
 
     @Inject
-    public CacheLifecycleParticipant(CacheConfig cacheConfig, CacheController cacheController) {
+    public CacheLifecycleParticipant(
+            CacheConfig cacheConfig, CacheController cacheController, RemoteCacheRepository remoteCache) {
         this.cacheConfig = cacheConfig;
         this.cacheController = cacheController;
+        this.remoteCache = remoteCache;
     }
 
     @Override
     public void afterSessionEnd(MavenSession session) throws MavenExecutionException {
         if (cacheConfig.isEnabled()) {
             cacheController.saveCacheReport(session);
+        }
+        if (remoteCache instanceof Closeable) {
+            try {
+                ((Closeable) remoteCache).close();
+            } catch (IOException e) {
+                LOGGER.warn("Cannot close the remote cache", e);
+            }
         }
     }
 }

@@ -207,22 +207,20 @@ public class CacheControllerImpl implements CacheController {
 
             LOGGER.info("Attempting to restore project {} from build cache", projectName);
 
-            // remote build first
-            if (cacheConfig.isRemoteCacheEnabled()) {
-                result = findCachedBuild(mojoExecutions, context);
+            if (cacheConfig.isRemoteCacheEnabled() && cacheConfig.isLocalFirst()) {
+                result = findLocalBuild(mojoExecutions, context);
                 if (!result.isSuccess() && result.getContext() != null) {
-                    LOGGER.info("Remote cache is incomplete or missing, trying local build for {}", projectName);
-                }
-            }
-
-            if (!result.isSuccess() && result.getContext() != null) {
-                CacheResult localBuild = findLocalBuild(mojoExecutions, context);
-                if (localBuild.isSuccess() || (localBuild.isPartialSuccess() && !result.isPartialSuccess())) {
-                    result = localBuild;
-                } else {
                     LOGGER.info(
-                            "Local build was not found by checksum {} for {}", inputInfo.getChecksum(), projectName);
+                            "Local build was not found by checksum {} for {}, trying remote cache",
+                            inputInfo.getChecksum(),
+                            projectName);
+                    CacheResult remoteBuild = findCachedBuild(mojoExecutions, context);
+                    if (remoteBuild.isSuccess() || (remoteBuild.isPartialSuccess() && !result.isPartialSuccess())) {
+                        result = remoteBuild;
+                    }
                 }
+            } else {
+                result = findRemoteThenLocalBuild(mojoExecutions, context, projectName);
             }
         } else {
             LOGGER.info(
@@ -230,6 +228,30 @@ public class CacheControllerImpl implements CacheController {
         }
         cacheResults.put(getVersionlessProjectKey(project), result);
 
+        return result;
+    }
+
+    private CacheResult findRemoteThenLocalBuild(
+            List<MojoExecution> mojoExecutions, CacheContext context, String projectName) {
+        CacheResult result = empty(context);
+        if (cacheConfig.isRemoteCacheEnabled()) {
+            result = findCachedBuild(mojoExecutions, context);
+            if (!result.isSuccess() && result.getContext() != null) {
+                LOGGER.info("Remote cache is incomplete or missing, trying local build for {}", projectName);
+            }
+        }
+
+        if (!result.isSuccess() && result.getContext() != null) {
+            CacheResult localBuild = findLocalBuild(mojoExecutions, context);
+            if (localBuild.isSuccess() || (localBuild.isPartialSuccess() && !result.isPartialSuccess())) {
+                result = localBuild;
+            } else {
+                LOGGER.info(
+                        "Local build was not found by checksum {} for {}",
+                        context.getInputInfo().getChecksum(),
+                        projectName);
+            }
+        }
         return result;
     }
 
@@ -792,8 +814,7 @@ public class CacheControllerImpl implements CacheController {
         }
         Files.copy(stored.get().getValue(), target, StandardCopyOption.REPLACE_EXISTING);
         project.setFile(target.toFile());
-        LOGGER.info(
-                "Restored replaced project file {} for {}", target, project.getArtifactId());
+        LOGGER.info("Restored replaced project file {} for {}", target, project.getArtifactId());
     }
 
     /**
