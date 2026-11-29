@@ -106,6 +106,19 @@ class CommandRemoteCacheRepositoryTest {
     }
 
     @Test
+    void handsOutOnlyFilesOfTheBuild() throws IOException {
+        Files.write(remote.resolve("secret"), "secret".getBytes(StandardCharsets.UTF_8));
+        CommandRemoteCacheRepository repository = new CommandRemoteCacheRepository(xmlService, config);
+        CacheContext context = context("present");
+        repository.findBuild(context);
+
+        assertFalse(repository.getArtifactContent(context, artifact("../../../../../secret"), cache.resolve("x")));
+        assertFalse(repository.getArtifactContent(
+                context, artifact(remote.resolve("secret").toString()), cache.resolve("y")));
+        assertTrue(Files.exists(remote.resolve("secret")));
+    }
+
+    @Test
     void fetchesEachBuildOnce() throws IOException {
         CommandRemoteCacheRepository repository = new CommandRemoteCacheRepository(xmlService, config);
         CacheContext context = context("present");

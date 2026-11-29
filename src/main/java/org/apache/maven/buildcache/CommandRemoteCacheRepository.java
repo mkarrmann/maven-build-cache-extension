@@ -103,8 +103,8 @@ public class CommandRemoteCacheRepository implements RemoteCacheRepository, Clos
         if (!staged.isPresent()) {
             return false;
         }
-        Path file = staged.get().resolve(artifact.getFileName());
-        if (!Files.isRegularFile(file)) {
+        Path file = staged.get().resolve(artifact.getFileName()).normalize();
+        if (!file.startsWith(staged.get()) || !Files.isRegularFile(file)) {
             LOGGER.info("Remote build {} has no file {}", getResourceUrl(context, ""), artifact.getFileName());
             return false;
         }
