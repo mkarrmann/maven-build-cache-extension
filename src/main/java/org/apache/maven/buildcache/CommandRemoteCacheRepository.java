@@ -120,6 +120,7 @@ public class CommandRemoteCacheRepository implements RemoteCacheRepository, Clos
             return false;
         }
         Files.createDirectories(dir.getParent());
+        FileUtils.deleteDirectory(dir.toFile());
         Files.move(staged.get().resolve(PROJECT_FILE_DIR), dir);
         return true;
     }

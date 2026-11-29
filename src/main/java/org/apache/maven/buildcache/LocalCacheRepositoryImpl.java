@@ -194,6 +194,7 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
                 LOGGER.info("Build info downloaded from remote repo, saving to: {}", buildInfoPath);
                 Files.createDirectories(buildInfoPath.getParent());
                 Files.write(buildInfoPath, xmlService.toBytes(remoteBuild.get().getDto()), CREATE, TRUNCATE_EXISTING);
+                downloadProjectFile(context);
                 // Remote entry found — clear any stale lookupinfo marker
                 Files.deleteIfExists(lookupInfoPath);
                 return remoteBuild;
@@ -428,9 +429,6 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
             dir = localBuildPath(context, PROJECT_FILE_DIR, false);
         } else if (source == CacheSource.REMOTE) {
             dir = remoteBuildPath(context, PROJECT_FILE_DIR);
-            if (!Files.isDirectory(dir) && cacheConfig.isRemoteCacheEnabled()) {
-                remoteRepository.getProjectFile(context, dir);
-            }
         } else {
             return Optional.empty();
         }
@@ -445,6 +443,21 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
     }
 
     private static final String PROJECT_FILE_DIR = "project-file";
+
+    /**
+     * Downloads the replaced project file, if the build has one, together with its build info: most builds have
+     * none, and asking the remote cache for it on every restore of a downloaded build would cost a remote call each.
+     */
+    private void downloadProjectFile(CacheContext context) {
+        try {
+            remoteRepository.getProjectFile(context, remoteBuildPath(context, PROJECT_FILE_DIR));
+        } catch (IOException | RuntimeException e) {
+            LOGGER.warn(
+                    "Cannot download the replaced project file of {}",
+                    context.getProject().getArtifactId(),
+                    e);
+        }
+    }
 
     private Path buildCacheDir(CacheContext context) throws IOException {
         final MavenProject project = context.getProject();

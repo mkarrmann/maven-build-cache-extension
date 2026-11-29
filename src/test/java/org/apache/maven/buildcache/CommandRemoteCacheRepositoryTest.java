@@ -27,6 +27,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.apache.commons.io.FileUtils;
 import org.apache.maven.buildcache.checksum.MavenProjectInput;
 import org.apache.maven.buildcache.xml.Build;
 import org.apache.maven.buildcache.xml.CacheConfig;
@@ -218,6 +219,23 @@ class CommandRemoteCacheRepositoryTest {
     }
 
     @Test
+    void localFirstRestoresABuildWithoutProjectFileWithoutAskingTheRemote() throws IOException {
+        FileUtils.deleteDirectory(
+                remote.resolve(path("present")).resolve("project-file").toFile());
+        restoreThroughLocalCache();
+
+        when(config.isLocalFirst()).thenReturn(true);
+        LocalCacheRepositoryImpl local =
+                new LocalCacheRepositoryImpl(new CommandRemoteCacheRepository(xmlService, config), xmlService, config);
+        CacheContext context = context("present");
+        assertTrue(local.findBuild(context).isPresent());
+        local.getArtifactFile(context, CacheSource.REMOTE, artifact("a.jar"));
+
+        assertFalse(local.findProjectFile(context, CacheSource.REMOTE).isPresent());
+        assertEquals(1, getCalls());
+    }
+
+    @Test
     void remoteFirstAsksTheRemoteAgain() throws IOException {
         restoreThroughLocalCache();
 
@@ -236,7 +254,7 @@ class CommandRemoteCacheRepositoryTest {
         CacheContext context = context("present");
         assertTrue(local.findBuild(context).isPresent());
         Path jar = local.getArtifactFile(context, CacheSource.REMOTE, artifact("a.jar"));
-        assertTrue(local.findProjectFile(context, CacheSource.REMOTE).isPresent());
+        local.findProjectFile(context, CacheSource.REMOTE);
         remoteRepository.close();
         return jar;
     }
