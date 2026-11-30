@@ -32,6 +32,9 @@ public class Hash {
     /** Chunk size for files over {@link #MAX_WHOLE_FILE_BYTES}. */
     public static final long CHUNK_BYTES = 64L << 20;
 
+    /** Largest single read of a file into a heap array, which the JDK stages in a direct buffer of that size. */
+    public static final long READ_BYTES = 8L << 20;
+
     /**
      * Algorithm
      */

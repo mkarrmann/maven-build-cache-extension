@@ -82,17 +82,27 @@ public class Zah implements Hash.Factory {
             if (size > Hash.MAX_WHOLE_FILE_BYTES) {
                 return hashLarge(path);
             }
-            if (size > Hash.CHUNK_BYTES) {
-                // Through a mapping: reading into a heap array goes through a temporary direct buffer as large as
-                // the file, and a parallel build hashing several multi-GB artifacts at once runs out of direct memory.
-                // The bytes, and so the hash, are the same.
-                try (FileChannel channel = FileChannel.open(path, READ);
-                        CloseableBuffer mapped = CloseableBuffer.mappedBuffer(channel, READ_ONLY)) {
-                    return HexUtils.toByteArray(hash.hashBytes(mapped.getBuffer()));
+            return hash(readFully(path, size));
+        }
+    }
+
+    /**
+     * Reads a file into one array, as Files.readAllBytes does, but in bounded reads: reading into a heap array goes
+     * through a temporary direct buffer as large as each read, so one read of a multi-GB artifact reserves that much
+     * direct memory, and a parallel build hashing several at once runs out of it.
+     */
+    static byte[] readFully(Path path, long size) throws IOException {
+        byte[] content = new byte[(int) size];
+        ByteBuffer buffer = ByteBuffer.wrap(content);
+        try (FileChannel channel = FileChannel.open(path, READ)) {
+            while (buffer.position() < buffer.capacity()) {
+                buffer.limit((int) Math.min(buffer.capacity(), (long) buffer.position() + Hash.READ_BYTES));
+                if (channel.read(buffer) < 0) {
+                    throw new java.io.EOFException("File shrank while reading: " + path);
                 }
             }
-            return hash(Files.readAllBytes(path));
         }
+        return content;
     }
 
     /**
@@ -108,7 +118,10 @@ public class Zah implements Hash.Factory {
         try (java.io.InputStream in = Files.newInputStream(path)) {
             while (true) {
                 int filled = 0;
-                for (int n; filled < chunk.length && (n = in.read(chunk, filled, chunk.length - filled)) > 0; ) {
+                for (int n;
+                        filled < chunk.length
+                                && (n = in.read(chunk, filled, Math.min(chunk.length - filled, (int) Hash.READ_BYTES)))
+                                        > 0; ) {
                     filled += n;
                 }
                 if (filled == 0) {
