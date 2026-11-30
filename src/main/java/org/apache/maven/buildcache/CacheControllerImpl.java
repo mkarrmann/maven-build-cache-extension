@@ -1407,12 +1407,17 @@ public class CacheControllerImpl implements CacheController {
         final Path multimoduleRoot = CacheUtils.getMultimoduleRoot(session);
         final Path stagingDir = multimoduleRoot.resolve("target").resolve("maven-build-cache-extension");
 
+        // Collect all paths that will be cached
+        Set<Path> pathsToProcess = collectCachedArtifactPaths(project);
+        if (pathsToProcess.isEmpty()) {
+            // Nothing to stage, as after a clean. Creating the directory anyway would create the root's build
+            // directory before its own build does, which breaks a build that makes that directory a symlink.
+            return;
+        }
+
         // Create or reuse staging directory from interrupted previous run
         Files.createDirectories(stagingDir);
         state.stagingDirectory = stagingDir;
-
-        // Collect all paths that will be cached
-        Set<Path> pathsToProcess = collectCachedArtifactPaths(project);
 
         int movedCount = 0;
         for (Path path : pathsToProcess) {
