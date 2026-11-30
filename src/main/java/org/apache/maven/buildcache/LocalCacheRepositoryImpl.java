@@ -32,6 +32,8 @@ import java.nio.file.Paths;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -65,7 +67,6 @@ import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.HOURS;
 import static java.util.concurrent.TimeUnit.MINUTES;
 import static org.apache.commons.lang3.StringUtils.isNotBlank;
-import static org.apache.maven.buildcache.CacheUtils.getMultimoduleRoot;
 import static org.apache.maven.buildcache.checksum.MavenProjectInput.CACHE_IMPLEMENTATION_VERSION;
 
 /**
@@ -389,8 +390,11 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
 
     @Override
     public void saveCacheReport(String buildId, MavenSession session, CacheReport cacheReport) throws IOException {
-        Path path = getMultimoduleRoot(session).resolve("target").resolve("maven-incremental");
+        // Kept with the local cache rather than in the checkout's target/: a build whose root project was restored
+        // never ran the steps that create its build directory, which may be a link a later build expects to make.
+        Path path = baseDir(session).resolve("reports");
         Files.createDirectories(path);
+        deleteReportsOlderThan(path, REPORT_RETENTION);
         Path reportPath = path.resolve("cache-report." + buildId + ".xml");
         Files.write(reportPath, xmlService.toBytes(cacheReport), TRUNCATE_EXISTING, CREATE);
         LOGGER.debug("Save cache-report to local file: {}", reportPath);
@@ -471,6 +475,22 @@ public class LocalCacheRepositoryImpl implements LocalCacheRepository {
         final Path path = baseDir(session).resolve(vga);
         Files.createDirectories(path);
         return path;
+    }
+
+    /**
+     * Unlike target/, nothing cleans the local cache, so reports older than this are removed as new ones are saved.
+     */
+    private static final Duration REPORT_RETENTION = Duration.ofDays(7);
+
+    private static void deleteReportsOlderThan(Path dir, Duration age) throws IOException {
+        FileTime cutoff = FileTime.from(Instant.now().minus(age));
+        try (DirectoryStream<Path> reports = Files.newDirectoryStream(dir, "cache-report.*.xml")) {
+            for (Path report : reports) {
+                if (Files.getLastModifiedTime(report).compareTo(cutoff) < 0) {
+                    Files.deleteIfExists(report);
+                }
+            }
+        }
     }
 
     private Path baseDir(MavenSession session) {
