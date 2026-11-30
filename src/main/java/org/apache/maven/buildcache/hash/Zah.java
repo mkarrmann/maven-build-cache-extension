@@ -78,8 +78,18 @@ public class Zah implements Hash.Factory {
 
         @Override
         public byte[] hash(Path path) throws IOException {
-            if (Files.size(path) > Hash.MAX_WHOLE_FILE_BYTES) {
+            long size = Files.size(path);
+            if (size > Hash.MAX_WHOLE_FILE_BYTES) {
                 return hashLarge(path);
+            }
+            if (size > Hash.CHUNK_BYTES) {
+                // Through a mapping: reading into a heap array goes through a temporary direct buffer as large as
+                // the file, and a parallel build hashing several multi-GB artifacts at once runs out of direct memory.
+                // The bytes, and so the hash, are the same.
+                try (FileChannel channel = FileChannel.open(path, READ);
+                        CloseableBuffer mapped = CloseableBuffer.mappedBuffer(channel, READ_ONLY)) {
+                    return HexUtils.toByteArray(hash.hashBytes(mapped.getBuffer()));
+                }
             }
             return hash(Files.readAllBytes(path));
         }

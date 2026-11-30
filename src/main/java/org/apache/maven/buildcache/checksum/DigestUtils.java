@@ -53,7 +53,8 @@ public class DigestUtils {
 
     public static DigestItem file(HashChecksum checksum, Path basedir, Path file) throws IOException {
         String normalized = normalize(basedir, file);
-        if (Files.size(file) > org.apache.maven.buildcache.hash.Hash.MAX_WHOLE_FILE_BYTES) {
+        // Large files are hashed by path, never read into one array (see Zah); only small ones get content details.
+        if (Files.size(file) > org.apache.maven.buildcache.hash.Hash.CHUNK_BYTES) {
             checksum.update(normalized.getBytes(UTF_8));
             return item("file", normalized, checksum.update(file));
         }
